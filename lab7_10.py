@@ -46,5 +46,12 @@ def idft_approx(X: np.ndarray, M: int) -> np.ndarray:
     return 'M must be no bigger N//2'
 def fft_recursive(x: np.ndarray) -> np.ndarray:
     """Рекурсивний алгоритм ШПФ (Кулі — Тьюкі) для N = 2^p."""
+    N = x.size
     # TODO: Реалізувати базовий випадок (N <= 1) та рекурсивне розбиття на x[::2] і x[1::2]
-    pass
+    if N <=1:
+        return x.astype(np.complex128)
+
+    even = fft_recursive(x[0::2])
+    odd = fft_recursive(x[1::2])
+    factor = np.exp(-2j * np.pi * np.arange(N // 2) / N) * odd
+    return np.concatenate([even + factor, even - factor])
