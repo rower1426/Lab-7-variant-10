@@ -8,6 +8,16 @@ plt.rcParams["axes.grid"] = True
 plt.rcParams["grid.linestyle"] = ":"
 plt.rcParams["grid.alpha"] = 0.7
 
+T = 1.0
+N = 256
+rng = np.random.default_rng(seed = 10)
+gauss_noise = rng.normal(0, 0.15, N)
+time_moments = np.linspace(0, T, N, endpoint=False)
+signal = 5.0 * np.exp(-2.5 * time_moments) * np.cos(20 * np.pi * time_moments) + gauss_noise
+np.savez("signal_data.npz", t = time_moments, x = signal)
+with np.load("signal_data.npz") as file:
+    print(np.array_equal(file['t'], time_moments), np.array_equal(file['x'], signal))
+
 def dft_matrix(x: np.ndarray) -> np.ndarray:
     """Еталон векторизованого прямого ДПФ без циклів (через Broadcasting)."""
 
