@@ -63,7 +63,11 @@ def fft_recursive(x: np.ndarray) -> np.ndarray:
 print(np.allclose(np.fft.fft(signal_rec), dft_matrix(signal_rec)))
 print(np.allclose(np.fft.fft(signal_rec), fft_recursive(signal_rec)))
 
-
+signal_complex = fft_recursive(signal_rec)
+M_values = np.arange(1, signal_complex.size // 2 + 1)
+mrse = np.array([np.sqrt(np.mean((signal_rec - idft_approx(signal_complex, M)) ** 2)) for M in M_values])
+M_opt = M_values[mrse <= mrse_var_10][0]
+print(f'Optimal harmonic number is {M_opt}')
 
 N = 1024
 rng = np.random.default_rng(seed = 10)
