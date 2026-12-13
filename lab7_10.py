@@ -95,7 +95,10 @@ print(f"Speedup (DFT / FFT): {speedup:.2f}x")
 signal_complex = fft_recursive(signal_rec)
 M_values = np.arange(1, signal_complex.size // 2 + 1)
 mrse = np.array([np.sqrt(np.mean((signal_rec - idft_approx(signal_complex, M)) ** 2)) for M in M_values])
-M_opt = M_values[mrse <= mrse_var_10][0]
+M_valid = M_values[mrse <= mrse_var_10]
+if M_valid.size == 0:
+    raise ValueError("No M satisfies the RMSE threshold")
+M_opt = M_valid[0]
 print(f'Optimal harmonic number is {M_opt}')
 
 
@@ -107,6 +110,16 @@ M2 = 15
 M1_signal = idft_approx(fft_recursive(signal_rec), M1)
 M2_signal = idft_approx(fft_recursive(signal_rec), M2)
 M_opt_signal = idft_approx(fft_recursive(signal_rec), M_opt)
+
+# Односторонній амплітудний спектр (від 0 до fs/2)
+fs = N / T
+frequencies = np.fft.rfftfreq(N, d=T / N)
+amplitudes = 2 * np.abs(signal_complex[:N // 2 + 1]) / N
+amplitudes[0] /= 2
+amplitudes[-1] /= 2  # N парне; fs/2 не має окремої спряженої пари
+main_idx = np.argmax(amplitudes[1:]) + 1
+main_frequency = frequencies[main_idx]
+print(f"Dominant frequency: {main_frequency:.1f} Hz")
 
 layout = [['top', 'top'], 
           ['left', 'right_up'], 
