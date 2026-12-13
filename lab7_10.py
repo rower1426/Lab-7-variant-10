@@ -101,15 +101,11 @@ if M_valid.size == 0:
 M_opt = M_valid[0]
 print(f'Optimal harmonic number is {M_opt}')
 
-
-print(f'DFT algorithm takes {time_dft} seconds and FFT takes {time_fft} seconds to calculate for N = {1024}')
-print(f'FFT is {speedup:.2f} times faster')
-
 M1 = 8
 M2 = 15
-M1_signal = idft_approx(fft_recursive(signal_rec), M1)
-M2_signal = idft_approx(fft_recursive(signal_rec), M2)
-M_opt_signal = idft_approx(fft_recursive(signal_rec), M_opt)
+M1_signal = idft_approx(signal_complex, M1)
+M2_signal = idft_approx(signal_complex, M2)
+M_opt_signal = idft_approx(signal_complex, M_opt)
 
 # Односторонній амплітудний спектр (від 0 до fs/2)
 fs = N / T
@@ -131,29 +127,67 @@ y_pdf = np.exp(-(x_pdf - mu)**2 / (2 * sigma**2)) / (sigma * np.sqrt(2 * np.pi))
 layout = [['top', 'top'], 
           ['left', 'right_up'], 
           ['left', 'right_down']]
-fig, axd = plt.subplot_mosaic(layout, layout = 'constrained') # перевірити N для графіків реалізуват функцію для перевірки з нового Н
+fig, axd = plt.subplot_mosaic(layout, layout = 'constrained') 
+fig.suptitle('Fourier analysis of damped beam oscillations | Variant 10', fontweight='bold', fontsize=14)
+
+#Осцилограма
 axd['top'].scatter(time_moments, signal_rec, s=5, alpha=0.8, edgecolors='#1E293B', linewidth=0.2, label='Signal recorded (with noise)')
-axd['top'].plot(time_moments, M1_signal, linestyle=':', linewidth=1.3, color="#29BA08", label=f'M = {M1} (RMSE = {mrse[M1_signal-1]} V)') 
-axd['top'].plot(time_moments, M2_signal, linestyle='-.', linewidth=1.3, color='#0284C7', label=f'M = {M2} (RMSE = {mrse[M2_signal-1]} V)')
-axd['top'].plot(time_moments, M_opt_signal, linestyle='-', linewidth=1.6, color='#E11D48', label=f'M = {M_opt} (RMSE = {mrse[M_opt_signal-1]} V)')
+axd['top'].plot(time_moments, M1_signal, linestyle=':', linewidth=1.3, color="#29BA08", label=f'M = {M1} (RMSE = {mrse[M1-1]:.3f} V)') 
+axd['top'].plot(time_moments, M2_signal, linestyle='-.', linewidth=1.3, color='#0284C7', label=f'M = {M2} (RMSE = {mrse[M2-1]:.3f} V)')
+axd['top'].plot(time_moments, M_opt_signal, linestyle='-', linewidth=1.6, color='#E11D48', label=f'M = {M_opt} (RMSE = {mrse[M_opt-1]:.3f} V)')
 axd['top'].set_title('Signal reconstraction')
 axd['top'].set_xlabel('Time, s')
 axd['top'].set_ylabel('Amplitude, V')
-axd['top'].legend()
+axd['top'].legend(loc='upper right', fontsize=9)
 
-axd['left'].hist(time_moments, )
+# Амплітудний спектр
+axd['left'].bar(frequencies, amplitudes, width=0.8 / T, color='#0D9488',
+                edgecolor='#1E293B', linewidth=0.3, label='Amplitude spectrum')
+axd['left'].set_title('One-sided amplitude spectrum')
+axd['left'].set_xlabel('Frequency, Hz')
+axd['left'].set_ylabel('Amplitude, a.u.')
+axd['left'].set_xlim(0, fs / 2)
+axd['left'].set_ylim(0, amplitudes.max() * 1.3)
+axd['left'].annotate(f'f = {main_frequency:.0f} Hz\nA = {amplitudes[main_idx]:.3f}',
+                    xy=(main_frequency, amplitudes[main_idx]),
+                    xytext=(22, 12), textcoords='offset points',
+                    arrowprops=dict(arrowstyle='->', color='#1E293B'), fontsize=9)
+benchmark_text = (f'Verification (N = {N})\n'
+                  f'DFT vs NumPy: {dft_ok}\n'
+                  f'FFT vs NumPy: {fft_ok}\n\n'
+                  f'Benchmark (N = {N_test})\n'
+                  f'DFT: {time_dft * 1000:.3f} ms\n'
+                  f'FFT: {time_fft * 1000:.3f} ms\n'
+                  f'Speedup: {speedup:.2f}x')
+axd['left'].text(0.97, 0.88, benchmark_text, transform=axd['left'].transAxes,
+                ha='right', va='top', fontsize=9,
+                bbox=dict(boxstyle='round', facecolor='white', edgecolor='#94A3B8', alpha=0.95))
+axd['left'].legend(loc='upper right', fontsize=9)
 
+# Залежність RMSE від кількості гармонік
 axd['right_up'].set_yscale('log')
-axd['right_up'].plot(M_values:=np.arange(1, N // 2 + 1), mrse, linestyle='-', color="#9605E4", linewidth=1.5) #перепризначити mrse
-axd['right_up'].annotate(f'M_opt = {M_opt}', xy=(M_opt, mrse[M_opt-1]), xytext=(20, 30), textcoords='offset points', arrowprops=dict(arrowstyle='->'))
+axd['right_up'].plot(M_values, mrse, linestyle='-', color="#9605E4", linewidth=1.5, label='RMSE(M)') 
+axd['right_up'].annotate(f'M_opt = {M_opt}\nRMSE = {mrse[M_opt-1]:.3f}',
+                         xy=(M_opt, mrse[M_opt-1]), xytext=(20, -30), textcoords='offset points', arrowprops=dict(arrowstyle='->'), fontsize=9)
 axd['right_up'].scatter(M_opt, mrse[M_opt-1], s=25, color="#4000FF", alpha=0.9, linewidth=0.9, zorder=5)
-axd['right_up'].axhline(y=mrse_var_10, linestyle='--', color='#E11D48', linewidth=1.2, label='RMSE Treshold')
+axd['right_up'].axhline(y=mrse_var_10, linestyle='--', color='#E11D48', linewidth=1.2, label=f'RMSE threshold = {mrse_var_10:.2f}')
 axd['right_up'].set_title('Approximation error')
-axd['right_up'].set_xlabel('Number of harmonics')
+axd['right_up'].set_xlabel('Number of harmonics, M')
 axd['right_up'].set_ylabel('RMSE')
-axd['right_up'].legend()
+axd['right_up'].legend(loc='lower left', fontsize=9)
 
-axd['left'].plot(time_moments, M1_signal, )
+# 4. Гістограма залишків із накладеною нормальною густиною
+axd['right_down'].hist(residuals, bins=18, density=True, color='#0284C7',
+                       alpha=0.6, edgecolor='#1E293B', label='Residuals')
+axd['right_down'].plot(x_pdf, y_pdf, color='#E11D48', linewidth=1.5,
+                       label=f'Normal PDF (mu={mu:.3f}, sigma={sigma:.3f})')
+axd['right_down'].set_title(f'Residual distribution (M_opt = {M_opt})')
+axd['right_down'].set_xlabel('Residual, V')
+axd['right_down'].set_ylabel('Probability density, 1/V')
+axd['right_down'].legend(fontsize=9)
+
+# Збереження графічного звіту перед його відображенням
+fig.savefig('fourier_analysis_report.png', dpi=300, bbox_inches='tight')
 plt.show()
 
 
