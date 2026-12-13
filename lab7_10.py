@@ -60,8 +60,37 @@ def fft_recursive(x: np.ndarray) -> np.ndarray:
     return np.concatenate([even + factor, even - factor])
 
 
-print(np.allclose(np.fft.fft(signal_rec), dft_matrix(signal_rec)))
-print(np.allclose(np.fft.fft(signal_rec), fft_recursive(signal_rec)))
+def check_and_benchmark(x: np.ndarray, T: float, N_test: int = 1024,
+                        repeats: int = 100):
+    """Перевірка ДПФ/ШПФ та вимірювання середнього часу виконання."""
+    X_ref = np.fft.fft(x)
+    dft_ok = np.allclose(dft_matrix(x), X_ref)
+    fft_ok = np.allclose(fft_recursive(x), X_ref)
+
+    if N_test < 1 or N_test & (N_test - 1):
+        raise ValueError("N_test must be a power of two")
+    if repeats < 1:
+        raise ValueError("repeats must be positive")
+
+    rng_test = np.random.default_rng(seed=10)
+    t_test = np.linspace(0, T, N_test, endpoint=False)
+    noise_test = rng_test.normal(0, 0.15, N_test)
+    signal_test = 5.0 * np.exp(-2.5 * t_test) * np.cos(20 * np.pi * t_test) + noise_test
+
+    time_dft = timeit.timeit(lambda: dft_matrix(signal_test), number=repeats) / repeats
+    time_fft = timeit.timeit(lambda: fft_recursive(signal_test), number=repeats) / repeats
+    speedup = time_dft / time_fft
+
+    return dft_ok, fft_ok, time_dft, time_fft, speedup
+
+
+N_test = 1024 # Перевірка алгоритмів і тест швидкодії без зміни основного N та часу
+dft_ok, fft_ok, time_dft, time_fft, speedup = check_and_benchmark(signal_rec, T, N_test)
+print(f"DFT matches NumPy FFT: {dft_ok}")
+print(f"Recursive FFT matches NumPy FFT: {fft_ok}")
+print(f"DFT time (N={N_test}): {time_dft * 1000:.3f} ms")
+print(f"FFT time (N={N_test}): {time_fft * 1000:.3f} ms")
+print(f"Speedup (DFT / FFT): {speedup:.2f}x")
 
 signal_complex = fft_recursive(signal_rec)
 M_values = np.arange(1, signal_complex.size // 2 + 1)
@@ -69,17 +98,43 @@ mrse = np.array([np.sqrt(np.mean((signal_rec - idft_approx(signal_complex, M)) *
 M_opt = M_values[mrse <= mrse_var_10][0]
 print(f'Optimal harmonic number is {M_opt}')
 
-N = 1024
-rng = np.random.default_rng(seed = 10)
-gauss_noise = rng.normal(0, 0.15, N)
-time_moments = np.linspace(0, T, N, endpoint=False)
-signal = 5.0 * np.exp(-2.5 * time_moments) * np.cos(20 * np.pi * time_moments) + gauss_noise
-time_dft = timeit.timeit(lambda: dft_matrix(signal), number=100) / 100
-time_fft = timeit.timeit(lambda: fft_recursive(signal), number=100) / 100
-speedup = time_dft / time_fft
 
 print(f'DFT algorithm takes {time_dft} seconds and FFT takes {time_fft} seconds to calculate for N = {1024}')
 print(f'FFT is {speedup:.2f} times faster')
+
+M1 = 8
+M2 = 15
+M1_signal = idft_approx(fft_recursive(signal_rec), M1)
+M2_signal = idft_approx(fft_recursive(signal_rec), M2)
+M_opt_signal = idft_approx(fft_recursive(signal_rec), M_opt)
+
+layout = [['top', 'top'], 
+          ['left', 'right_up'], 
+          ['left', 'right_down']]
+fig, axd = plt.subplot_mosaic(layout, layout = 'constrained') # перевірити N для графіків реалізуват функцію для перевірки з нового Н
+axd['top'].scatter(time_moments, signal_rec, s=5, alpha=0.8, edgecolors='#1E293B', linewidth=0.2, label='Signal recorded (with noise)')
+axd['top'].plot(time_moments, M1_signal, linestyle=':', linewidth=1.3, color="#29BA08", label=f'M = {M1} (RMSE = {mrse[M1_signal-1]} V)') 
+axd['top'].plot(time_moments, M2_signal, linestyle='-.', linewidth=1.3, color='#0284C7', label=f'M = {M2} (RMSE = {mrse[M2_signal-1]} V)')
+axd['top'].plot(time_moments, M_opt_signal, linestyle='-', linewidth=1.6, color='#E11D48', label=f'M = {M_opt} (RMSE = {mrse[M_opt_signal-1]} V)')
+axd['top'].set_title('Signal reconstraction')
+axd['top'].set_xlabel('Time, s')
+axd['top'].set_ylabel('Amplitude, V')
+axd['top'].legend()
+
+axd['left'].hist(time_moments, )
+
+axd['right_up'].set_yscale('log')
+axd['right_up'].plot(M_values:=np.arange(1, N // 2 + 1), mrse, linestyle='-', color="#9605E4", linewidth=1.5) #перепризначити mrse
+axd['right_up'].annotate(f'M_opt = {M_opt}', xy=(M_opt, mrse[M_opt-1]), xytext=(20, 30), textcoords='offset points', arrowprops=dict(arrowstyle='->'))
+axd['right_up'].scatter(M_opt, mrse[M_opt-1], s=25, color="#4000FF", alpha=0.9, linewidth=0.9, zorder=5)
+axd['right_up'].axhline(y=mrse_var_10, linestyle='--', color='#E11D48', linewidth=1.2, label='RMSE Treshold')
+axd['right_up'].set_title('Approximation error')
+axd['right_up'].set_xlabel('Number of harmonics')
+axd['right_up'].set_ylabel('RMSE')
+axd['right_up'].legend()
+
+axd['left'].plot(time_moments, M1_signal, )
+plt.show()
 
 
 
