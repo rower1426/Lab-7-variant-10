@@ -121,6 +121,13 @@ main_idx = np.argmax(amplitudes[1:]) + 1
 main_frequency = frequencies[main_idx]
 print(f"Dominant frequency: {main_frequency:.1f} Hz")
 
+# Залишки та густина нормального розподілу
+residuals = signal_rec - M_opt_signal
+mu = np.mean(residuals)
+sigma = np.std(residuals)
+x_pdf = np.linspace(residuals.min(), residuals.max(), 300)
+y_pdf = np.exp(-(x_pdf - mu)**2 / (2 * sigma**2)) / (sigma * np.sqrt(2 * np.pi))
+
 layout = [['top', 'top'], 
           ['left', 'right_up'], 
           ['left', 'right_down']]
